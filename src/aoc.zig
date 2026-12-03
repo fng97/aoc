@@ -100,6 +100,7 @@ test y26d01 {
 fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
     const Waypoint = enum(u8) {
         const Waypoint = @This();
+        const count: u8 = std.enums.values(Waypoint).len;
 
         red = 0,
         orange = 1,
@@ -111,8 +112,7 @@ fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
         fn distance(origin: Waypoint, target: Waypoint) u8 {
             const o = @backingInt(origin);
             const t = @backingInt(target);
-            const waypoint_count: u8 = @intCast(std.enums.values(Waypoint).len);
-            const d: u8 = (t + waypoint_count - o - 1) % waypoint_count + 1;
+            const d: u8 = (t + count - o - 1) % count + 1;
             assert(d > 0);
             assert(d <= 6);
             return d;
@@ -124,7 +124,20 @@ fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
             try std.testing.expectEqual(3, distance(.orange, .blue));
             try std.testing.expectEqual(5, distance(.green, .yellow));
         }
+
+        fn prev(origin: Waypoint) Waypoint {
+            return @fromBackingInt((@backingInt(origin) + count - 1) % count);
+        }
+
+        test prev {
+            try std.testing.expectEqual(.violet, prev(.red));
+            try std.testing.expectEqual(.red, prev(.orange));
+            try std.testing.expectEqual(.blue, prev(.violet));
+        }
     };
+
+    // Keep track of how many of each waypoint there are (used for part 2).
+    var counts: std.enums.EnumArray(Waypoint, u16) = .initFill(0);
 
     var distance: u16 = 0;
     var waypoint: Waypoint = .red;
@@ -139,11 +152,28 @@ fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
             '\n' => continue,
             else => std.debug.panic("invalid waypoint colour: {c}", .{c}),
         };
+        counts.getPtr(waypoint_next).* += 1;
         distance += waypoint.distance(waypoint_next);
         waypoint = waypoint_next;
     }
 
-    return .{ .part1 = distance, .part2 = undefined };
+    // The furthest away is the same waypoint (full loop). The next furthest is the waypoint before.
+    // Do as many full loops as possible, then move to the next furthest waypoint. Start at red, so
+    // traveled zero distance to red, then as many full loops of red as we have available. When we
+    // get back to red, we're done.
+    const loop = Waypoint.red.distance(.red);
+    var distance2: u16 = counts.getPtrConst(.red).* * loop;
+    var curr: Waypoint = .red;
+    var next = curr.prev();
+    while (next != .red) : (next = next.prev()) {
+        const count = counts.getPtrConst(next).*;
+        if (count == 0) continue; // we don't stop at this waypoint
+        distance2 += curr.distance(next); // add distance to get to waypoint
+        distance2 += (count - 1) * loop; // do the remaining full loops we can do
+        curr = next;
+    }
+
+    return .{ .part1 = distance, .part2 = distance2 };
 }
 
 test y26d02 {
@@ -151,11 +181,16 @@ test y26d02 {
     try std.testing.expectEqual(30, y26d02("vbgyor").part1);
     try std.testing.expectEqual(35, y26d02("vvvvvv").part1);
 
+    try std.testing.expectEqual(32, y26d02("rybryb").part2);
+    try std.testing.expectEqual(33, y26d02("vrvbvg").part2);
+    try std.testing.expectEqual(55, y26d02("groovyyoyo").part2);
+    try std.testing.expectEqual(103, y26d02("roygbvroygbvroygbv").part2);
+
     const solutions = y26d02(@embedFile("y26d02.txt"));
     try std.testing.expectEqual(3544, solutions.part1);
 
     if (print_solutions) std.debug.print(
         "y26d02: part1={d} part2={d}\n",
-        .{ solutions.part1, 0 },
+        .{ solutions.part1, solutions.part2 },
     );
 }
