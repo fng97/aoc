@@ -1,6 +1,7 @@
 const std = @import("std");
 const print_solutions = @import("options").print_solutions;
 const assert = std.debug.assert;
+const expectEqual = std.testing.expectEqual;
 
 test {
     std.testing.refAllDecls(@This());
@@ -83,12 +84,12 @@ test y26d01 {
         \\43
         \\76
     );
-    try std.testing.expectEqual(186276, example_solutions.part1);
-    try std.testing.expectEqual(193050, example_solutions.part2);
+    try expectEqual(186276, example_solutions.part1);
+    try expectEqual(193050, example_solutions.part2);
 
     const solutions = try y26d01(allocator, @embedFile("y26d01.txt"));
-    try std.testing.expectEqual(39288496, solutions.part1);
-    try std.testing.expectEqual(102181716, solutions.part2);
+    try expectEqual(39288496, solutions.part1);
+    try expectEqual(102181716, solutions.part2);
 
     if (print_solutions) std.debug.print(
         "y26d01: part1={d} part2={d}\n",
@@ -96,7 +97,7 @@ test y26d01 {
     );
 }
 
-// Part 1 is O(n).
+// Part 1 is O(n). Part 2 is O(w), where w is the number of waypoints.
 fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
     const Waypoint = enum(u8) {
         const Waypoint = @This();
@@ -119,10 +120,10 @@ fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
         }
 
         test distance {
-            for (std.enums.values(Waypoint)) |w| try std.testing.expectEqual(6, distance(w, w));
-            try std.testing.expectEqual(1, distance(.red, .orange));
-            try std.testing.expectEqual(3, distance(.orange, .blue));
-            try std.testing.expectEqual(5, distance(.green, .yellow));
+            for (std.enums.values(Waypoint)) |w| try expectEqual(6, distance(w, w));
+            try expectEqual(1, distance(.red, .orange));
+            try expectEqual(3, distance(.orange, .blue));
+            try expectEqual(5, distance(.green, .yellow));
         }
 
         fn prev(origin: Waypoint) Waypoint {
@@ -130,9 +131,9 @@ fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
         }
 
         test prev {
-            try std.testing.expectEqual(.violet, prev(.red));
-            try std.testing.expectEqual(.red, prev(.orange));
-            try std.testing.expectEqual(.blue, prev(.violet));
+            try expectEqual(.violet, prev(.red));
+            try expectEqual(.red, prev(.orange));
+            try expectEqual(.blue, prev(.violet));
         }
     };
 
@@ -177,17 +178,141 @@ fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
 }
 
 test y26d02 {
-    try std.testing.expectEqual(11, y26d02("roygbv").part1);
-    try std.testing.expectEqual(30, y26d02("vbgyor").part1);
-    try std.testing.expectEqual(35, y26d02("vvvvvv").part1);
+    try expectEqual(11, y26d02("roygbv").part1);
+    try expectEqual(30, y26d02("vbgyor").part1);
+    try expectEqual(35, y26d02("vvvvvv").part1);
 
-    try std.testing.expectEqual(32, y26d02("rybryb").part2);
-    try std.testing.expectEqual(33, y26d02("vrvbvg").part2);
-    try std.testing.expectEqual(55, y26d02("groovyyoyo").part2);
-    try std.testing.expectEqual(103, y26d02("roygbvroygbvroygbv").part2);
+    try expectEqual(32, y26d02("rybryb").part2);
+    try expectEqual(33, y26d02("vrvbvg").part2);
+    try expectEqual(55, y26d02("groovyyoyo").part2);
+    try expectEqual(103, y26d02("roygbvroygbvroygbv").part2);
 
     const solutions = y26d02(@embedFile("y26d02.txt"));
-    try std.testing.expectEqual(3544, solutions.part1);
+    try expectEqual(3544, solutions.part1);
+
+    if (print_solutions) std.debug.print(
+        "y26d02: part1={d} part2={d}\n",
+        .{ solutions.part1, solutions.part2 },
+    );
+}
+
+fn y26d03(input: []const u8) struct { part1: u16, part2: u16 } {
+    const Grid = struct {
+        const Grid = @This();
+
+        text: []const u8,
+        width: u16,
+
+        fn init(text: []const u8) Grid {
+            return .{
+                .text = text,
+                .width = @intCast(std.mem.indexOfScalar(u8, text, '\n').?),
+            };
+        }
+
+        fn treeAt(grid: *const Grid, x: usize, y: usize) bool {
+            const line_size = grid.width + 1; // +1 for newline
+            const offset = line_size * y + x;
+            return grid.text[offset] == '#';
+        }
+    };
+
+    const grid: Grid = .init(input);
+
+    var square_count: u16 = 0;
+    for (0..grid.width - 1) |y| {
+        for (0..grid.width - 1) |x| {
+            if (!grid.treeAt(x, y)) continue;
+
+            const square_width_max = @min(
+                grid.width - y, // rows left
+                grid.width - x, // cols left
+            );
+
+            for (1..square_width_max) |vd| { // vertex delta
+                if (!grid.treeAt(x + vd, y)) continue;
+                if (!grid.treeAt(x, y + vd)) continue;
+                if (!grid.treeAt(x + vd, y + vd)) continue;
+                square_count += 1;
+            }
+        }
+    }
+
+    return .{ .part1 = square_count, .part2 = undefined };
+}
+
+test y26d03 {
+    for (@as([]const []const u8, &.{
+        \\#...#
+        \\.....
+        \\.....
+        \\.....
+        \\#...#
+        ,
+        \\.#..#
+        \\.....
+        \\.....
+        \\.#..#
+        \\.....
+        ,
+        \\.....
+        \\.....
+        \\.##..
+        \\.##..
+        \\.....
+        ,
+        \\#.###
+        \\.##.#
+        \\##.##
+        \\.#.#.
+        \\.##.#
+    })) |input| try expectEqual(1, y26d03(input).part1);
+
+    for (@as([]const []const u8, &.{
+        \\#..#
+        \\.##.
+        \\.##.
+        \\#..#
+        ,
+        \\#...#
+        \\.....
+        \\..#.#
+        \\.....
+        \\#.#.#
+        ,
+        \\#...#..
+        \\.......
+        \\..#...#
+        \\.......
+        \\#...#..
+        \\.......
+        \\..#...#
+        ,
+        \\.##..
+        \\.##.#
+        \\.....
+        \\#.##.
+        \\..##.
+    })) |input| try expectEqual(2, y26d03(input).part1);
+
+    try expectEqual(5, y26d03(
+        \\#.#.#
+        \\.....
+        \\#.#.#
+        \\.....
+        \\#.#.#
+    ).part1);
+
+    try expectEqual(30, y26d03(
+        \\#####
+        \\#####
+        \\#####
+        \\#####
+        \\#####
+    ).part1);
+
+    const solutions = y26d03(@embedFile("y26d03.txt"));
+    try expectEqual(298, solutions.part1);
 
     if (print_solutions) std.debug.print(
         "y26d02: part1={d} part2={d}\n",
