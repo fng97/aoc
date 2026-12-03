@@ -1,23 +1,21 @@
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
-    const run_step = b.step("run", "Run aoc, printing the answers");
     const test_step = b.step("test", "Run tests");
 
-    const exe = b.addExecutable(.{
-        .name = "aoc",
+    const options = b.addOptions();
+    const print_solutions = b.option(bool, "solutions", "Print solutions") orelse false;
+    options.addOption(bool, "print_solutions", print_solutions);
+
+    const tests = b.addTest(.{
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
+            .root_source_file = b.path("src/aoc.zig"),
             .target = b.resolveTargetQuery(.{}), // native
             .optimize = .debug,
         }),
     });
-    b.installArtifact(exe);
-    const run_cmd = b.addRunArtifact(exe);
-    run_step.dependOn(&run_cmd.step);
-
-    const exe_tests = b.addTest(.{ .root_module = exe.root_module });
-    const run_exe_tests = b.addRunArtifact(exe_tests);
-    test_step.dependOn(&run_exe_tests.step);
-    test_step.dependOn(b.getInstallStep());
+    tests.root_module.addOptions("options", options);
+    const tests_run = b.addRunArtifact(tests);
+    if (print_solutions) tests_run.stdio = .inherit; // prevents caching, allows and shows stdout
+    test_step.dependOn(&tests_run.step);
 }
