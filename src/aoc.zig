@@ -528,3 +528,53 @@ test y26d03 {
     try expectEqual(1119, solutions.part2);
     print(@src(), solutions);
 }
+
+// I think this is O(n^3)!! I'm sure there's a better way, but I'm not sure what it is right now.
+fn instructionCountMin(barcode: []const u8) usize {
+    assert(barcode.len > 0);
+    assert(barcode.len < 16);
+    outer: for (1..barcode.len) |count| {
+        for (0..count) |start_index| {
+            var track: ?u8 = null;
+            var i: usize = start_index;
+            while (i < barcode.len) : (i += count) {
+                const found = barcode[i];
+                if (found == '?') continue;
+                if (track == null) track = found;
+                if (found != track) continue :outer;
+            }
+        } else return count;
+    } else return barcode.len;
+}
+
+test instructionCountMin {
+    try expectEqual(3, instructionCountMin("rgbrgbrgbr"));
+    try expectEqual(2, instructionCountMin("?rv"));
+    try expectEqual(5, instructionCountMin("o??v???y"));
+    try expectEqual(4, instructionCountMin("??bg?v??"));
+    try expectEqual(1, instructionCountMin("??b?????"));
+    try expectEqual(1, instructionCountMin("???"));
+}
+
+fn y26d04(input: []const u8) Solutions {
+    var count: usize = 0;
+    var it = std.mem.tokenizeScalar(u8, input, '\n');
+    while (it.next()) |barcode| count += instructionCountMin(barcode);
+    return .{ .part1 = count, .part2 = undefined };
+}
+
+test y26d04 {
+    try expectEqual(16, y26d04(
+        \\rgbrgbrgbr
+        \\?rv
+        \\o??v???y
+        \\??bg?v??
+        \\??b?????
+        \\???
+    ).part1);
+
+    const solutions = y26d04(@embedFile("y26d04.txt"));
+    try expectEqual(8139, solutions.part1);
+    //try expectEqual(0, solutions.part2);
+    print(@src(), solutions);
+}
