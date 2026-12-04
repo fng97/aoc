@@ -1,8 +1,21 @@
 const std = @import("std");
-const print_solutions = @import("options").print_solutions;
 const assert = std.debug.assert;
 const expectEqual = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const print_solutions = @import("options").print_solutions;
+
+const Solutions = struct { part1: usize, part2: usize };
+
+fn print(comptime src: std.builtin.SourceLocation, solutions: Solutions) void {
+    if (print_solutions) {
+        comptime assert(std.mem.startsWith(u8, src.fn_name, "decltest."));
+        std.debug.print(
+            "{s}: part1={d: <8} part2={d}\n",
+            .{ src.fn_name["decltest.".len..], solutions.part1, solutions.part2 },
+        );
+    }
+}
 
 test {
     std.testing.refAllDecls(@This());
@@ -10,7 +23,7 @@ test {
 
 // Initial counts are O(n). Finding min/max 3 is O(N * 2 (3 log 3)). I think min-max heap would
 // be slightly slower because (in this case) log2(2000) < 2 * 3 * log2(3).
-fn y26d01(allocator: std.mem.Allocator, input: []const u8) !struct { part1: u32, part2: u32 } {
+fn y26d01(allocator: std.mem.Allocator, input: []const u8) !Solutions {
     var map: std.AutoHashMap(u16, u16) = .init(allocator);
     defer map.deinit();
 
@@ -55,7 +68,6 @@ fn y26d01(allocator: std.mem.Allocator, input: []const u8) !struct { part1: u32,
     var min3_product: u32 = 1;
     for (max3) |max| max3_product *= max.id;
     for (min3) |min| min3_product *= min.id;
-
     return .{ .part1 = max3_product, .part2 = min3_product };
 }
 
@@ -91,15 +103,11 @@ test y26d01 {
     const solutions = try y26d01(allocator, @embedFile("y26d01.txt"));
     try expectEqual(39288496, solutions.part1);
     try expectEqual(102181716, solutions.part2);
-
-    if (print_solutions) std.debug.print(
-        "y26d01: part1={d} part2={d}\n",
-        .{ solutions.part1, solutions.part2 },
-    );
+    print(@src(), solutions);
 }
 
 // Part 1 is O(n). Part 2 is O(w), where w is the number of waypoints.
-fn y26d02(input: []const u8) struct { part1: u16, part2: u16 } {
+fn y26d02(input: []const u8) Solutions {
     const Waypoint = enum(u8) {
         const Waypoint = @This();
         const count: u8 = std.enums.values(Waypoint).len;
@@ -190,14 +198,10 @@ test y26d02 {
 
     const solutions = y26d02(@embedFile("y26d02.txt"));
     try expectEqual(3544, solutions.part1);
-
-    if (print_solutions) std.debug.print(
-        "y26d02: part1={d} part2={d}\n",
-        .{ solutions.part1, solutions.part2 },
-    );
+    print(@src(), solutions);
 }
 
-fn y26d03(input: []const u8) struct { part1: u16, part2: u16 } {
+fn y26d03(input: []const u8) Solutions {
     const Vertex = struct {
         const Vertex = @This();
 
@@ -522,9 +526,5 @@ test y26d03 {
     const solutions = y26d03(@embedFile("y26d03.txt"));
     try expectEqual(298, solutions.part1);
     try expectEqual(1119, solutions.part2);
-
-    if (print_solutions) std.debug.print(
-        "y26d02: part1={d} part2={d}\n",
-        .{ solutions.part1, solutions.part2 },
-    );
+    print(@src(), solutions);
 }
