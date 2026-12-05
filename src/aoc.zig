@@ -100,7 +100,7 @@ test y26d01 {
     try expectEqual(186276, example_solutions.part1);
     try expectEqual(193050, example_solutions.part2);
 
-    const solutions = try y26d01(allocator, @embedFile("y26d01.txt"));
+    const solutions = try y26d01(allocator, @embedFile("input/y26d01.txt"));
     try expectEqual(39288496, solutions.part1);
     try expectEqual(102181716, solutions.part2);
     print(@src(), solutions);
@@ -196,7 +196,7 @@ test y26d02 {
     try expectEqual(55, y26d02("groovyyoyo").part2);
     try expectEqual(103, y26d02("roygbvroygbvroygbv").part2);
 
-    const solutions = y26d02(@embedFile("y26d02.txt"));
+    const solutions = y26d02(@embedFile("input/y26d02.txt"));
     try expectEqual(3544, solutions.part1);
     print(@src(), solutions);
 }
@@ -523,7 +523,7 @@ test y26d03 {
         \\#######
     ).part2);
 
-    const solutions = y26d03(@embedFile("y26d03.txt"));
+    const solutions = y26d03(@embedFile("input/y26d03.txt"));
     try expectEqual(298, solutions.part1);
     try expectEqual(1119, solutions.part2);
     print(@src(), solutions);
@@ -598,7 +598,7 @@ test y26d04 {
         \\?r??v?r
     )).part2);
 
-    const solutions = try y26d04(allocator, @embedFile("y26d04.txt"));
+    const solutions = try y26d04(allocator, @embedFile("input/y26d04.txt"));
     try expectEqual(8139, solutions.part1);
     try expectEqual(1687, solutions.part2);
     print(@src(), solutions);
