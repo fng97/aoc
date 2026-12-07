@@ -612,68 +612,76 @@ const Button = union(enum) {
     to_octal,
     backspace,
 
-    fn apply(button: Button, prev: usize) !usize {
+    fn apply(button: Button, prev: usize, digit_limit: union(enum) {
+        unlimited,
+        limit: u8,
+
+        fn limited(limit: u8) @This() {
+            return .{ .limit = limit };
+        }
+    }) !usize {
         var buffer: [8]u8 = undefined;
         var writer: std.Io.Writer = .fixed(&buffer);
-        return switch (button) {
-            .append => |c| blk: {
+
+        switch (button) {
+            .append => |c| {
                 try writer.print("{d}", .{prev});
                 try writer.writeByte(c);
-                break :blk try std.fmt.parseInt(usize, writer.buffered(), 10);
             },
-            .multiply => |c| prev * try std.fmt.charToDigit(c, 10),
-            .divide => |c| prev / try std.fmt.charToDigit(c, 10),
-            .replace => |replace| blk: {
+            .multiply => |c| try writer.print("{d}", .{prev * try std.fmt.charToDigit(c, 10)}),
+            .divide => |c| try writer.print("{d}", .{prev / try std.fmt.charToDigit(c, 10)}),
+            .replace => |replace| {
                 try writer.print("{d}", .{prev});
                 for (writer.buffered()) |*c| c.* =
                     if (c.* == replace.prev) replace.with else c.*;
-                break :blk try std.fmt.parseInt(usize, writer.buffered(), 10);
             },
-            .to_octal => blk: {
-                try writer.print("{o}", .{prev});
-                break :blk try std.fmt.parseInt(usize, writer.buffered(), 10);
-            },
-            .backspace => blk: {
-                try writer.print("{d}", .{prev});
-                const buffered = writer.buffered();
-                assert(buffered.len > 0);
-                if (buffered.len == 1) break :blk 0; // deleted final digit -> 0
-                const result = buffered[0 .. buffered.len - 1];
-                break :blk try std.fmt.parseInt(usize, result, 10);
-            },
-        };
+            .to_octal => try writer.print("{o}", .{prev}),
+            .backspace => try writer.print("{d}", .{if (prev == 0) 0 else prev / 10}),
+        }
+
+        if (digit_limit == .limit and writer.buffered().len > digit_limit.limit) return prev;
+
+        return try std.fmt.parseInt(usize, writer.buffered(), 10);
     }
+
     test apply {
-        try expectEqual(9, apply(Button{ .append = '9' }, 0));
-        try expectEqual(99, apply(Button{ .append = '9' }, 9));
-        try expectEqual(0, apply(Button{ .multiply = '9' }, 0));
-        try expectEqual(81, apply(Button{ .multiply = '9' }, 9));
-        try expectEqual(9, apply(Button{ .divide = '9' }, 81));
-        try expectEqual(909, apply(Button{
-            .replace = .{ .prev = '1', .with = '9' },
-        }, 101));
-        try expectEqual(9, apply(Button{ .replace = .{ .prev = '0', .with = '9' } }, 0));
-        try expectEqual(173, apply(Button.to_octal, 123));
-        try expectEqual(255, apply(Button.to_octal, 173));
-        try expectEqual(2, apply(Button.backspace, 26));
-        try expectEqual(0, apply(Button.backspace, 2));
+        try expectEqual(9, apply(Button{ .append = '9' }, 0, .unlimited));
+        try expectEqual(99, apply(Button{ .append = '9' }, 9, .unlimited));
+        try expectEqual(0, apply(Button{ .multiply = '9' }, 0, .unlimited));
+        try expectEqual(81, apply(Button{ .multiply = '9' }, 9, .unlimited));
+        try expectEqual(9, apply(Button{ .divide = '9' }, 81, .unlimited));
+        try expectEqual(909, apply(Button{ .replace = .{ .prev = '1', .with = '9' } }, 101, .unlimited));
+        try expectEqual(9, apply(Button{ .replace = .{ .prev = '0', .with = '9' } }, 0, .unlimited));
+        try expectEqual(173, apply(Button.to_octal, 123, .unlimited));
+        try expectEqual(255, apply(Button.to_octal, 173, .unlimited));
+        try expectEqual(2, apply(Button.backspace, 26, .unlimited));
+        try expectEqual(0, apply(Button.backspace, 2, .unlimited));
+
+        try expectEqual(12, apply(Button{ .append = '3' }, 12, .limited(2)));
+        try expectEqual(50, apply(Button{ .multiply = '2' }, 50, .limited(2)));
     }
 };
 
-// Record screen for every possible permutation of up to pressed_max button presses.
-fn screens(
+// Record screen for every possible permutation of up to 3 button presses.
+fn screensThreeButtonPresses(
     buttons: []const Button,
     seen: anytype,
-    pressed_max: usize,
     pressed: usize,
     screen: usize,
 ) !void {
+    const pressed_max = 3;
     if (pressed > pressed_max - 1) return;
     for (buttons) |button| {
-        const screen_after = try button.apply(screen);
+        const screen_after = try button.apply(screen, .unlimited);
         seen.set(screen_after);
-        try screens(buttons, seen, pressed_max, pressed + 1, screen_after);
+        try screensThreeButtonPresses(buttons, seen, pressed + 1, screen_after);
     }
+}
+
+fn screens(buttons: []const Button, seen: anytype, screen: usize) !void {
+    if (seen.isSet(screen)) return;
+    seen.set(screen);
+    for (buttons) |button| try screens(buttons, seen, try button.apply(screen, .limited(4)));
 }
 
 fn y26d05(input: []const u8) !Solutions {
@@ -697,16 +705,22 @@ fn y26d05(input: []const u8) !Solutions {
     );
 
     var seen: std.bit_set.Static(16 * 1024) = .empty;
-
     return .{
         .part1 = blk: {
-            try screens(buttons.items, &seen, 3, 0, 0);
+            try screensThreeButtonPresses(buttons.items, &seen, 0, 0);
             var it = seen.iterator(.{});
             var sum: usize = 0;
             while (it.next()) |screen| sum += screen;
             break :blk sum;
         },
-        .part2 = undefined, // unset all, then do again
+        .part2 = blk: {
+            seen.unsetAll();
+            try screens(buttons.items, &seen, 0);
+            var it = seen.iterator(.{});
+            var sum: usize = 0;
+            while (it.next()) |screen| sum += screen;
+            break :blk sum;
+        },
     };
 }
 
@@ -717,6 +731,6 @@ test y26d05 {
 
     const solutions = try y26d05(@embedFile("input/y26d05.txt"));
     try expectEqual(23815, solutions.part1);
-    try expectEqual(0, solutions.part2);
+    try expectEqual(38437889, solutions.part2);
     print(@src(), solutions);
 }
