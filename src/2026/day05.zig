@@ -1,8 +1,6 @@
 const std = @import("std");
 const expectEqual = std.testing.expectEqual;
 
-const Solutions = struct { part1: usize, part2: usize };
-
 const Button = union(enum) {
     append: u8,
     multiply: u8,
@@ -10,6 +8,21 @@ const Button = union(enum) {
     replace: struct { prev: u8, with: u8 },
     to_octal,
     backspace,
+
+    fn init(code: []const u8) Button {
+        return if (std.mem.eql(u8, code, "oct"))
+            .to_octal
+        else if (std.mem.eql(u8, code, "bksp"))
+            .backspace
+        else if (std.mem.find(u8, code, "->") != null)
+            .{ .replace = .{ .prev = code[0], .with = code[3] } }
+        else if (std.mem.findScalar(u8, code, '/') != null)
+            .{ .divide = code[1] }
+        else if (std.mem.findScalar(u8, code, '*') != null)
+            .{ .multiply = code[1] }
+        else
+            .{ .append = code[0] };
+    }
 
     fn apply(button: Button, prev: usize, digit_limit: union(enum) {
         unlimited,
@@ -83,52 +96,40 @@ fn screens(buttons: []const Button, seen: anytype, screen: usize) !void {
     for (buttons) |button| try screens(buttons, seen, try button.apply(screen, .limited(4)));
 }
 
-fn y26d05(input: []const u8) !Solutions {
+fn part1(input: []const u8) !usize {
     var buttons_buffer: [16]Button = undefined;
     var buttons: std.ArrayList(Button) = .initBuffer(&buttons_buffer);
-
-    var button_codes = std.mem.tokenizeAny(u8, input, "] [\n");
-    while (button_codes.next()) |button| buttons.appendAssumeCapacity(
-        if (std.mem.eql(u8, button, "oct"))
-            .to_octal
-        else if (std.mem.eql(u8, button, "bksp"))
-            .backspace
-        else if (std.mem.find(u8, button, "->") != null)
-            .{ .replace = .{ .prev = button[0], .with = button[3] } }
-        else if (std.mem.findScalar(u8, button, '/') != null)
-            .{ .divide = button[1] }
-        else if (std.mem.findScalar(u8, button, '*') != null)
-            .{ .multiply = button[1] }
-        else
-            .{ .append = button[0] },
-    );
+    var codes = std.mem.tokenizeAny(u8, input, "] [\n");
+    while (codes.next()) |code| buttons.appendAssumeCapacity(.init(code));
 
     var seen: std.bit_set.Static(16 * 1024) = .empty;
-    return .{
-        .part1 = blk: {
-            try screensThreeButtonPresses(buttons.items, &seen, 0, 0);
-            var it = seen.iterator(.{});
-            var sum: usize = 0;
-            while (it.next()) |screen| sum += screen;
-            break :blk sum;
-        },
-        .part2 = blk: {
-            seen.unsetAll();
-            try screens(buttons.items, &seen, 0);
-            var it = seen.iterator(.{});
-            var sum: usize = 0;
-            while (it.next()) |screen| sum += screen;
-            break :blk sum;
-        },
-    };
+    try screensThreeButtonPresses(buttons.items, &seen, 0, 0);
+    var it = seen.iterator(.{});
+    var sum: usize = 0;
+    while (it.next()) |screen| sum += screen;
+    return sum;
 }
 
-test y26d05 {
-    const example_solutions = try y26d05("[9] [*9] [/2] [1->9] [oct] [bksp]");
-    try expectEqual(4268, example_solutions.part1);
-    try expectEqual(35332647, example_solutions.part2);
+test part1 {
+    try expectEqual(4268, try part1("[9] [*9] [/2] [1->9] [oct] [bksp]"));
+    try expectEqual(23815, try part1(@embedFile("input/day05.txt")));
+}
 
-    const solutions = try y26d05(@embedFile("input/day05.txt"));
-    try expectEqual(23815, solutions.part1);
-    try expectEqual(38437889, solutions.part2);
+fn part2(input: []const u8) !usize {
+    var buttons_buffer: [16]Button = undefined;
+    var buttons: std.ArrayList(Button) = .initBuffer(&buttons_buffer);
+    var codes = std.mem.tokenizeAny(u8, input, "] [\n");
+    while (codes.next()) |code| buttons.appendAssumeCapacity(.init(code));
+
+    var seen: std.bit_set.Static(16 * 1024) = .empty;
+    try screens(buttons.items, &seen, 0);
+    var it = seen.iterator(.{});
+    var sum: usize = 0;
+    while (it.next()) |screen| sum += screen;
+    return sum;
+}
+
+test part2 {
+    try expectEqual(35332647, try part2("[9] [*9] [/2] [1->9] [oct] [bksp]"));
+    try expectEqual(38437889, try part2(@embedFile("input/day05.txt")));
 }

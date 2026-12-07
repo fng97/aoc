@@ -2,8 +2,6 @@ const std = @import("std");
 const assert = std.debug.assert;
 const expectEqual = std.testing.expectEqual;
 
-const Solutions = struct { part1: usize, part2: usize };
-
 // I think this is O(n^3)!! I'm sure there's a better way, but I'm not sure what it is right now.
 fn instructionCountMin(barcode: []const u8) usize {
     assert(barcode.len > 0);
@@ -33,30 +31,36 @@ test instructionCountMin {
     ));
 }
 
-fn y26d04(allocator: std.mem.Allocator, input: []const u8) !Solutions {
-    var giant_barcode: std.ArrayList(u8) = .empty;
-    defer giant_barcode.deinit(allocator);
+fn part1(input: []const u8) usize {
     var count: usize = 0;
     var it = std.mem.tokenizeScalar(u8, input, '\n');
-    while (it.next()) |line| {
-        count += instructionCountMin(line);
-        try giant_barcode.appendSlice(allocator, line);
-    }
-    return .{ .part1 = count, .part2 = instructionCountMin(giant_barcode.items) };
+    while (it.next()) |line| count += instructionCountMin(line);
+    return count;
 }
 
-test y26d04 {
-    const allocator = std.testing.allocator;
-
-    try expectEqual(16, (try y26d04(allocator,
+test part1 {
+    try expectEqual(16, part1(
         \\rgbrgbrgbr
         \\?rv
         \\o??v???y
         \\??bg?v??
         \\??b?????
         \\???
-    )).part1);
-    try expectEqual(16, (try y26d04(allocator,
+    ));
+    try expectEqual(8139, part1(@embedFile("input/day04.txt")));
+}
+
+fn part2(allocator: std.mem.Allocator, input: []const u8) !usize {
+    var giant_barcode: std.ArrayList(u8) = .empty;
+    defer giant_barcode.deinit(allocator);
+    var it = std.mem.tokenizeScalar(u8, input, '\n');
+    while (it.next()) |line| try giant_barcode.appendSlice(allocator, line);
+    return instructionCountMin(giant_barcode.items);
+}
+
+test part2 {
+    const allocator = std.testing.allocator;
+    try expectEqual(16, try part2(allocator,
         \\rro??
         \\?g
         \\?g???
@@ -71,9 +75,6 @@ test y26d04 {
         \\??
         \\?????
         \\?r??v?r
-    )).part2);
-
-    const solutions = try y26d04(allocator, @embedFile("input/day04.txt"));
-    try expectEqual(8139, solutions.part1);
-    try expectEqual(1687, solutions.part2);
+    ));
+    try expectEqual(1687, try part2(allocator, @embedFile("input/day04.txt")));
 }
