@@ -34,14 +34,20 @@ const Vertex = struct {
         }
     };
 
-    // Given the top left vertex and the vector (dx, dy) from it to the top right vertex,
-    // iterate over the remaining vertices in the square.
-    fn iterator(tl_x: usize, tl_y: usize, dx_start: usize, dy_start: usize) Iterator {
+    // Given the top left vertex and the vector (dx, dy) from it to the top
+    // right vertex, iterate over the remaining vertices in the square.
+    fn iterator(
+        tl_x: usize,
+        tl_y: usize,
+        dx_start: usize,
+        dy_start: usize,
+    ) Iterator {
         const x: i16 = @intCast(tl_x);
         const y: i16 = @intCast(tl_y);
         const dx: i16 = @intCast(dx_start);
         const dy: i16 = @intCast(dy_start);
-        const it: Iterator = .{ .x = x, .y = y, .dx = dx, .dy = dy, .index = 0 };
+        const it: Iterator =
+            .{ .x = x, .y = y, .dx = dx, .dy = dy, .index = 0 };
         return it.rotate();
     }
 
@@ -103,7 +109,13 @@ const Grid = struct {
         return grid.text[offset] == '#';
     }
 
-    fn squareAt(grid: *const Grid, x: usize, y: usize, dx: usize, dy: usize) bool {
+    fn squareAt(
+        grid: *const Grid,
+        x: usize,
+        y: usize,
+        dx: usize,
+        dy: usize,
+    ) bool {
         assert(x < grid.width);
         assert(y < grid.width);
         if (!grid.treeAt(x, y)) return false;
@@ -122,7 +134,9 @@ const Grid = struct {
                 \\#.
                 \\.#
             );
-            for (0..2) |y| for (0..2) |x| try expect(!grid.squareAt(x, y, 1, 0));
+            for (0..2) |y| for (0..2) |x| {
+                try expect(!grid.squareAt(x, y, 1, 0));
+            };
             try expect(grid.treeAt(0, 0));
             try expect(grid.treeAt(1, 1));
             try expect(!grid.treeAt(0, 1));
@@ -135,7 +149,8 @@ const Grid = struct {
                 \\###
             );
             for (0..3) |y| for (0..3) |x| try expect(grid.treeAt(x, y));
-            // There are four little squares, e.g. (0, 0), (0, 1), (1, 0), (1, 1).
+            // There are four little squares, e.g.
+            // (0, 0), (0, 1), (1, 0), (1, 1).
             for (0..2) |y| for (0..2) |x| try expect(grid.squareAt(x, y, 1, 0));
             // There's one big square.
             try expect(grid.squareAt(0, 0, 2, 0));
@@ -145,13 +160,16 @@ const Grid = struct {
     }
 };
 
-// (x, y) is always the top left corner, even rotated. There is never a top left vertex on the final
-// column or bottom row, so we can skip grid.width - 1 in the x and y loops.
+// (x, y) is always the top left corner, even rotated. There is never a top
+// left vertex on the final column or bottom row, so we can skip
+// grid.width - 1 in the x and y loops.
 fn part1(input: []const u8) u16 {
     const grid: Grid = .init(input);
     var count: u16 = 0;
-    for (0..grid.width - 1) |y| for (0..grid.width - 1) |x| for (1..grid.width) |dx| {
-        if (grid.squareAt(x, y, dx, 0)) count += 1;
+    for (0..grid.width - 1) |y| for (0..grid.width - 1) |x| {
+        for (1..grid.width) |dx| {
+            if (grid.squareAt(x, y, dx, 0)) count += 1;
+        }
     };
     return count;
 }

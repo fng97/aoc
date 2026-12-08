@@ -10,7 +10,10 @@ const Count = struct {
     }
 };
 
-fn counts(allocator: std.mem.Allocator, input: []const u8) !std.AutoHashMap(u16, u16) {
+fn counts(
+    allocator: std.mem.Allocator,
+    input: []const u8,
+) !std.AutoHashMap(u16, u16) {
     var map: std.AutoHashMap(u16, u16) = .init(allocator);
     errdefer map.deinit();
 
@@ -18,13 +21,15 @@ fn counts(allocator: std.mem.Allocator, input: []const u8) !std.AutoHashMap(u16,
     while (lines.next()) |line| {
         const id = try std.fmt.parseInt(u16, line, 10);
         const entry = try map.getOrPut(id);
-        entry.value_ptr.* = if (entry.found_existing) entry.value_ptr.* + 1 else 0;
+        entry.value_ptr.* =
+            if (entry.found_existing) entry.value_ptr.* + 1 else 0;
     }
     return map;
 }
 
-// Initial counts are O(n). Finding min/max 3 is O(N * 2 (3 log 3)). I think min-max heap would
-// be slightly slower because (in this case) log2(2000) < 2 * 3 * log2(3).
+// Initial counts are O(n). Finding min/max 3 is O(N * 2 (3 log 3)). I think
+// min-max heap would be slightly slower because (in this case)
+// log2(2000) < 2 * 3 * log2(3).
 fn part1(allocator: std.mem.Allocator, input: []const u8) !u32 {
     var map = try counts(allocator, input);
     defer map.deinit();
@@ -47,7 +52,8 @@ fn part2(allocator: std.mem.Allocator, input: []const u8) !u32 {
     var map = try counts(allocator, input);
     defer map.deinit();
 
-    var min3: [3]Count = @splat(.{ .id = undefined, .count = std.math.maxInt(u16) });
+    var min3: [3]Count =
+        @splat(.{ .id = undefined, .count = std.math.maxInt(u16) });
     var it = map.iterator();
     while (it.next()) |entry| {
         if (entry.value_ptr.* < min3[2].count) {
@@ -87,12 +93,14 @@ const example =
 
 test part1 {
     const allocator = std.testing.allocator;
+    const input = @embedFile("input/day01.txt");
     try expectEqual(186276, try part1(allocator, example));
-    try expectEqual(39288496, try part1(allocator, @embedFile("input/day01.txt")));
+    try expectEqual(39288496, try part1(allocator, input));
 }
 
 test part2 {
     const allocator = std.testing.allocator;
+    const input = @embedFile("input/day01.txt");
     try expectEqual(193050, try part2(allocator, example));
-    try expectEqual(102181716, try part2(allocator, @embedFile("input/day01.txt")));
+    try expectEqual(102181716, try part2(allocator, input));
 }

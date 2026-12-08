@@ -3,5 +3,11 @@
     .version = "0.0.0",
     .fingerprint = 0x808a3f8f96ec6145,
     .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .ziglint = .{
+            .url = "git+https://github.com/fng97/ziglint#7186ec400d9dcda4601c04cd76e74289121cb55f",
+            .hash = "ziglint-0.9.0-t0bwL-gjCQCId5_HZfKa4qAmUCbABI5OvALzV9oxFtPq",
+        },
+    },
     .paths = .{""},
 }

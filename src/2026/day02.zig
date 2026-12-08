@@ -79,10 +79,11 @@ fn part2(input: []const u8) u16 {
         counts.getPtr(.init(c)).* += 1;
     }
 
-    // The furthest away is the same waypoint (full loop). The next furthest is the waypoint before.
-    // Do as many full loops as possible, then move to the next furthest waypoint. Start at red, so
-    // traveled zero distance to red, then as many full loops of red as we have available. When we
-    // get back to red, we're done.
+    // The furthest away is the same waypoint (full loop). The next furthest is
+    // the waypoint before. Do as many full loops as possible, then move to the
+    // next furthest waypoint. Start at red, so traveled zero distance to red,
+    // then as many full loops of red as we have available. When we get back to
+    // red, we're done.
     const loop = Waypoint.red.distance(.red);
     var distance: u16 = counts.get(.red) * loop;
     var curr: Waypoint = .red;

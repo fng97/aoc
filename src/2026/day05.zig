@@ -24,14 +24,16 @@ const Button = union(enum) {
             .{ .append = code[0] };
     }
 
-    fn apply(button: Button, prev: usize, digit_limit: union(enum) {
+    const DigitLimit = union(enum) {
         unlimited,
         limit: u8,
 
-        fn limited(limit: u8) @This() {
+        fn limited(limit: u8) DigitLimit {
             return .{ .limit = limit };
         }
-    }) !usize {
+    };
+
+    fn apply(button: Button, prev: usize, digit_limit: DigitLimit) !usize {
         var buffer: [8]u8 = undefined;
         var writer: std.Io.Writer = .fixed(&buffer);
 
@@ -40,18 +42,25 @@ const Button = union(enum) {
                 try writer.print("{d}", .{prev});
                 try writer.writeByte(c);
             },
-            .multiply => |c| try writer.print("{d}", .{prev * try std.fmt.charToDigit(c, 10)}),
-            .divide => |c| try writer.print("{d}", .{prev / try std.fmt.charToDigit(c, 10)}),
+            .multiply => |c| {
+                const digit = try std.fmt.charToDigit(c, 10);
+                try writer.print("{d}", .{prev * digit});
+            },
+            .divide => |c| {
+                const digit = try std.fmt.charToDigit(c, 10);
+                try writer.print("{d}", .{prev / digit});
+            },
             .replace => |replace| {
                 try writer.print("{d}", .{prev});
                 for (writer.buffered()) |*c| c.* =
                     if (c.* == replace.prev) replace.with else c.*;
             },
             .to_octal => try writer.print("{o}", .{prev}),
-            .backspace => try writer.print("{d}", .{if (prev == 0) 0 else prev / 10}),
+            .backspace => try writer.print("{d}", .{prev / 10}),
         }
 
-        if (digit_limit == .limit and writer.buffered().len > digit_limit.limit) return prev;
+        if (digit_limit == .limit and writer.buffered().len > digit_limit.limit)
+            return prev;
 
         return try std.fmt.parseInt(usize, writer.buffered(), 10);
     }
@@ -62,8 +71,12 @@ const Button = union(enum) {
         try expectEqual(0, apply(Button{ .multiply = '9' }, 0, .unlimited));
         try expectEqual(81, apply(Button{ .multiply = '9' }, 9, .unlimited));
         try expectEqual(9, apply(Button{ .divide = '9' }, 81, .unlimited));
-        try expectEqual(909, apply(Button{ .replace = .{ .prev = '1', .with = '9' } }, 101, .unlimited));
-        try expectEqual(9, apply(Button{ .replace = .{ .prev = '0', .with = '9' } }, 0, .unlimited));
+        try expectEqual(909, apply(Button{
+            .replace = .{ .prev = '1', .with = '9' },
+        }, 101, .unlimited));
+        try expectEqual(9, apply(Button{
+            .replace = .{ .prev = '0', .with = '9' },
+        }, 0, .unlimited));
         try expectEqual(173, apply(Button.to_octal, 123, .unlimited));
         try expectEqual(255, apply(Button.to_octal, 173, .unlimited));
         try expectEqual(2, apply(Button.backspace, 26, .unlimited));
@@ -93,7 +106,9 @@ fn screensThreeButtonPresses(
 fn screens(buttons: []const Button, seen: anytype, screen: usize) !void {
     if (seen.isSet(screen)) return;
     seen.set(screen);
-    for (buttons) |button| try screens(buttons, seen, try button.apply(screen, .limited(4)));
+    for (buttons) |button| {
+        try screens(buttons, seen, try button.apply(screen, .limited(4)));
+    }
 }
 
 fn part1(input: []const u8) !usize {
