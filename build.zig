@@ -5,16 +5,15 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run tests");
     b.default_step = test_step;
 
-    const ziglint_dep = b.dependency("ziglint", .{ .optimize = .ReleaseFast });
+    const ziglint_dep = b.dependency("ziglint", .{ .optimize = .fast });
 
-    test_step.dependOn(ziglint.addLint(b, ziglint_dep, b.pathList(&.{
-        "src",
-        "build.zig",
-    })));
+    test_step.dependOn(blk: {
+        const paths = b.pathList(&.{ "src", "build.zig" });
+        break :blk ziglint.addLint(b, ziglint_dep, paths);
+    });
 
     for (1..12 + 1) |day| { // 12 days instead of 25 since 2025
         if (day == 6) continue; // unfinished
-        if (day == 7) continue; // unfinished
         if (day == 9) continue; // unfinished
         if (day == 10) continue; // unfinished
         if (day == 11) continue; // unfinished
